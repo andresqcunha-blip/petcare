@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PetCare · Painel</title>
+<style>
+  :root {
+    --bg: #f4f6f8; --card: #ffffff; --texto: #1d2733; --suave: #66727f;
+    --linha: #e3e8ed; --primaria: #0f8b6d; --primaria-esc: #0b6e56;
+    --perigo: #c0392b; --aviso: #b9770e; --sombra: 0 1px 3px rgba(20,30,40,.08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12171c; --card: #1b222a; --texto: #e6ecf1; --suave: #98a5b1;
+      --linha: #2b3641; --primaria: #25b08c; --primaria-esc: #1d9577;
+      --perigo: #ef6b5c; --aviso: #e0a23b; --sombra: none;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--texto);
+         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { background: var(--card); border-bottom: 1px solid var(--linha); }
+  .topo { max-width: 960px; margin: 0 auto; padding: 14px 16px;
+          display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .marca { font-size: 20px; font-weight: 700; margin-right: auto; }
+  .marca span { color: var(--primaria); }
+  main { max-width: 960px; margin: 0 auto; padding: 20px 16px 48px; }
+  .aviso { background: var(--card); border: 1px solid var(--linha); border-left: 4px solid var(--aviso);
+           border-radius: 8px; padding: 10px 14px; color: var(--suave); margin-bottom: 16px; }
+  .abas { display: flex; gap: 4px; border-bottom: 1px solid var(--linha); margin-bottom: 16px; }
+  .aba { background: none; border: 0; border-bottom: 3px solid transparent; padding: 10px 16px;
+         font: inherit; color: var(--suave); cursor: pointer; }
+  .aba[aria-selected="true"] { color: var(--texto); border-bottom-color: var(--primaria); font-weight: 600; }
+  .barra { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+  .barra .total { margin-left: auto; color: var(--suave); }
+  button, select, input { font: inherit; color: inherit; }
+  .btn { background: var(--card); border: 1px solid var(--linha); border-radius: 8px;
+         padding: 7px 14px; cursor: pointer; }
+  .btn:hover { border-color: var(--suave); }
+  .btn.primario { background: var(--primaria); border-color: var(--primaria); color: #fff; font-weight: 600; }
+  .btn.primario:hover { background: var(--primaria-esc); }
+  .btn.perigo { color: var(--perigo); }
+  .btn.mini { padding: 3px 10px; font-size: 13px; }
+  select, input { background: var(--card); border: 1px solid var(--linha); border-radius: 8px; padding: 7px 10px; }
+  input:focus, select:focus, .btn:focus-visible, .aba:focus-visible { outline: 2px solid var(--primaria); outline-offset: 1px; }
+  .tabela { background: var(--card); border: 1px solid var(--linha); border-radius: 10px;
+            box-shadow: var(--sombra); overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; min-width: 560px; }
+  th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--linha); white-space: nowrap; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--suave); }
+  tr:last-child td { border-bottom: 0; }
+  td.acoes { text-align: right; }
+  td.acoes .btn + .btn { margin-left: 6px; }
+  .vazio { padding: 28px; text-align: center; color: var(--suave); }
+  .etiqueta { display: inline-block; padding: 1px 9px; border-radius: 99px; font-size: 12px;
+              background: color-mix(in srgb, var(--primaria) 15%, transparent); color: var(--primaria); }
+  dialog { border: 1px solid var(--linha); border-radius: 12px; background: var(--card); color: var(--texto);
+           padding: 22px; width: min(440px, calc(100vw - 32px)); }
+  dialog::backdrop { background: rgba(0,0,0,.45); }
+  dialog h2 { margin: 0 0 14px; font-size: 18px; }
+  label { display: block; margin-bottom: 12px; font-size: 13px; color: var(--suave); }
+  label input, label select { display: block; width: 100%; margin-top: 4px; color: var(--texto); }
+  .linha2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .rodape { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+  .erros { background: color-mix(in srgb, var(--perigo) 12%, transparent); color: var(--perigo);
+           border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; font-size: 13px; }
+  .erros ul { margin: 0; padding-left: 18px; }
+  #toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: var(--texto);
+           color: var(--bg); padding: 10px 18px; border-radius: 8px; opacity: 0; pointer-events: none;
+           transition: opacity .2s; max-width: calc(100vw - 32px); z-index: 10; }
+  #toast.visivel { opacity: 1; }
+  .usuario { color: var(--suave); font-size: 14px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="topo">
+    <div class="marca">🐾 Pet<span>Care</span></div>
+    <span class="usuario" id="usuario"></span>
+    <button class="btn" id="btnEntrar">Entrar</button>
+    <button class="btn" id="btnSair" hidden>Sair</button>
+  </div>
+</header>
+
+<main>
+  <div class="aviso" id="aviso">
+    Você está vendo os dados em modo de consulta. <b>Entre</b> com o login de funcionário para cadastrar, alterar e excluir.
+  </div>
+
+  <div class="abas" role="tablist">
+    <button class="aba" role="tab" id="abaPets" aria-selected="true">Pets</button>
+    <button class="aba" role="tab" id="abaTutores" aria-selected="false">Tutores</button>
+  </div>
+
+  <div class="barra">
+    <select id="filtro" aria-label="Filtrar por espécie">
+      <option value="">Todas as espécies</option>
+      <option>cachorro</option><option>gato</option><option>ave</option><option>roedor</option><option>outro</option>
+    </select>
+    <button class="btn primario" id="btnNovo" hidden>+ Novo</button>
+    <span class="total" id="total"></span>
+  </div>
+
+  <div class="tabela"><table id="tabela"></table></div>
+</main>
+
+<!-- Login -->
+<dialog id="dlgLogin">
+  <form id="formLogin" method="dialog">
+    <h2>Entrar</h2>
+    <div class="erros" id="errosLogin" hidden></div>
+    <label>E-mail <input type="email" name="email" required autocomplete="username"></label>
+    <label>Senha <input type="password" name="senha" required autocomplete="current-password"></label>
+    <div class="rodape">
+      <button class="btn" type="button" data-fechar>Cancelar</button>
+      <button class="btn primario" type="submit">Entrar</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Cadastro / edição (pet e tutor) -->
+<dialog id="dlgForm">
+  <form id="form" method="dialog"></form>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+'use strict';
+
+// A página fica na mesma pasta da API: /petcare/painel.html chama /petcare/pets etc.
+const BASE = location.pathname.replace(/[^/]*$/, '');
+
+const estado = { aba: 'pets', pets: [], tutores: [], token: null, usuarioEmail: '' };
+const $ = (id) => document.getElementById(id);
+
+// ---------- armazenamento (pode falhar em navegação anônima) ----------
+function guardar(chave, valor) {
+  try { valor === null ? sessionStorage.removeItem(chave) : sessionStorage.setItem(chave, valor); } catch (e) {}
+}
+function ler(chave) {
+  try { return sessionStorage.getItem(chave); } catch (e) { return null; }
+}
+
+// ---------- chamada à API ----------
+async function api(metodo, caminho, corpo) {
+  const cab = { 'Accept': 'application/json' };
+  if (corpo !== undefined) cab['Content-Type'] = 'application/json';
+  if (estado.token) cab['Authorization'] = 'Bearer ' + estado.token;
+
+  let resp;
+  try {
+    resp = await fetch(BASE + caminho, { method: metodo, headers: cab,
+      body: corpo !== undefined ? JSON.stringify(corpo) : undefined });
+  } catch (e) {
+    throw { status: 0, mensagens: ['Não foi possível falar com a API. O Apache está ligado?'] };
+  }
+  if (resp.status === 204) return null;
+
+  let dados = null;
+  try { dados = await resp.json(); } catch (e) {}
+  if (!resp.ok) {
+    const d = dados && dados.detail;
+    const mensagens = Array.isArray(d) ? d : [d || ('Erro ' + resp.status)];
+    throw { status: resp.status, mensagens };
+  }
+  return dados;
+}
+
+// ---------- utilidades de tela ----------
+let timerToast;
+function aviso(texto) {
+  const t = $('toast');
+  t.textContent = texto;
+  t.classList.add('visivel');
+  clearTimeout(timerToast);
+  timerToast = setTimeout(() => t.classList.remove('visivel'), 3500);
+}
+// Escreve texto com segurança (nada vindo da API é interpretado como HTML)
+function el(tag, texto, classe) {
+  const e = document.createElement(tag);
+  if (texto !== undefined && texto !== null) e.textContent = texto;
+  if (classe) e.className = classe;
+  return e;
+}
+function dataBR(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : (iso || '');
+}
+function mostrarErros(caixa, mensagens) {
+  caixa.replaceChildren();
+  if (mensagens.length === 1) caixa.textContent = mensagens[0];
+  else { const ul = el('ul'); mensagens.forEach(m => ul.append(el('li', m))); caixa.append(ul); }
+  caixa.hidden = false;
+}
+// Se o token venceu no meio do uso, volta para o modo de consulta
+function tratarErroAuth(e) {
+  if (e.status === 401 && estado.token) {
+    sair(false);
+    aviso('Sua sessão expirou. Entre novamente.');
+    return true;
+  }
+  return false;
+}
+
+// ---------- carregar e desenhar ----------
+async function carregar() {
+  try {
+    const filtro = $('filtro').value;
+    const [t, p] = await Promise.all([
+      api('GET', 'tutores'),
+      api('GET', 'pets' + (filtro ? '?especie=' + encodeURIComponent(filtro) : '')),
+    ]);
+    estado.tutores = t.tutores;
+    estado.pets = p.pets;
+    desenhar();
+  } catch (e) {
+    $('tabela').replaceChildren();
+    const v = el('div', e.mensagens ? e.mensagens[0] : 'Erro inesperado', 'vazio');
+    $('tabela').append(v);
+    $('total').textContent = '';
+  }
+}
+
+function nomeDoTutor(id) {
+  const t = estado.tutores.find(x => x.id === id);
+  return t ? t.nome : '—';
+}
+
+function cabecalho(colunas) {
+  const tr = el('tr');
+  colunas.forEach(c => tr.append(el('th', c)));
+  const thead = el('thead'); thead.append(tr); return thead;
+}
+
+function celulaAcoes(editar, excluir) {
+  const td = el('td', null, 'acoes');
+  if (estado.token) {
+    const be = el('button', 'Editar', 'btn mini'); be.onclick = editar;
+    const bx = el('button', 'Excluir', 'btn mini perigo'); bx.onclick = excluir;
+    td.append(be, bx);
+  }
+  return td;
+}
+
+function desenhar() {
+  const tab = $('tabela');
+  tab.replaceChildren();
+  const ehPets = estado.aba === 'pets';
+  const lista = ehPets ? estado.pets : estado.tutores;
+  $('total').textContent = lista.length + (ehPets ? ' pet(s)' : ' tutor(es)');
+  $('filtro').hidden = !ehPets;
+
+  const cols = ehPets
+    ? ['Nome', 'Espécie', 'Raça', 'Nascimento', 'Peso', 'Tutor']
+    : ['Nome', 'Telefone', 'E-mail'];
+  if (estado.token) cols.push('');
+  tab.append(cabecalho(cols));
+
+  const corpo = el('tbody');
+  lista.forEach(item => {
+    const tr = el('tr');
+    if (ehPets) {
+      tr.append(el('td', item.nome));
+      const tdE = el('td'); tdE.append(el('span', item.especie, 'etiqueta')); tr.append(tdE);
+      tr.append(el('td', item.raca || '—'), el('td', dataBR(item.data_nascimento)),
+                el('td', item.peso_kg + ' kg'), el('td', nomeDoTutor(item.tutor_id)));
+      if (estado.token) tr.append(celulaAcoes(() => abrirFormPet(item), () => excluirPet(item)));
+    } else {
+      tr.append(el('td', item.nome), el('td', item.telefone), el('td', item.email));
+      if (estado.token) tr.append(celulaAcoes(() => abrirFormTutor(item), () => excluirTutor(item)));
+    }
+    corpo.append(tr);
+  });
+  tab.append(corpo);
+  if (lista.length === 0) tab.append(el('caption', 'Nada cadastrado.', 'vazio'));
+}
+
+function mudarAba(aba) {
+  estado.aba = aba;
+  $('abaPets').setAttribute('aria-selected', aba === 'pets');
+  $('abaTutores').setAttribute('aria-selected', aba === 'tutores');
+  desenhar();
+}
+
+// ---------- login / logout ----------
+function atualizarSessao() {
+  const logado = !!estado.token;
+  $('btnEntrar').hidden = logado;
+  $('btnSair').hidden = !logado;
+  $('btnNovo').hidden = !logado;
+  $('aviso').hidden = logado;
+  $('usuario').textContent = logado ? 'Logado: ' + estado.usuarioEmail : '';
+  desenhar();
+}
+
+$('btnEntrar').onclick = () => { $('errosLogin').hidden = true; $('formLogin').reset(); $('dlgLogin').showModal(); };
+document.querySelectorAll('[data-fechar]').forEach(b => b.onclick = () => b.closest('dialog').close());
+
+$('formLogin').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const f = new FormData($('formLogin'));
+  try {
+    const r = await api('POST', 'login', { email: f.get('email'), senha: f.get('senha') });
+    estado.token = r.token;
+    estado.usuarioEmail = f.get('email');
+    guardar('token', r.token); guardar('email', estado.usuarioEmail);
+    $('dlgLogin').close();
+    atualizarSessao();
+    aviso('Login feito. Token válido até ' + r.expira_em);
+  } catch (e) {
+    mostrarErros($('errosLogin'), e.mensagens);
+  }
+});
+
+async function sair(avisarApi = true) {
+  if (avisarApi && estado.token) {
+    try { await api('POST', 'logout'); } catch (e) {}
+  }
+  estado.token = null; estado.usuarioEmail = '';
+  guardar('token', null); guardar('email', null);
+  atualizarSessao();
+  if (avisarApi) aviso('Você saiu. O token foi apagado no servidor.');
+}
+$('btnSair').onclick = () => sair(true);
+
+// ---------- formulários ----------
+function campo(rotulo, nome, valor, tipo = 'text', extra = {}) {
+  const l = el('label', rotulo + ' ');
+  const i = el('input'); i.name = nome; i.type = tipo; i.value = valor ?? '';
+  Object.entries(extra).forEach(([k, v]) => i.setAttribute(k, v));
+  l.append(i); return l;
+}
+function selecao(rotulo, nome, opcoes, valor) {
+  const l = el('label', rotulo + ' ');
+  const s = el('select'); s.name = nome;
+  opcoes.forEach(([v, t]) => { const o = el('option', t); o.value = v; if (String(v) === String(valor)) o.selected = true; s.append(o); });
+  l.append(s); return l;
+}
+
+function montarForm(titulo, campos, aoSalvar) {
+  const f = $('form');
+  f.replaceChildren(el('h2', titulo));
+  const caixa = el('div', null, 'erros'); caixa.hidden = true;
+  f.append(caixa, ...campos);
+  const cancelar = el('button', 'Cancelar', 'btn'); cancelar.type = 'button';
+  cancelar.onclick = () => $('dlgForm').close();
+  const salvar = el('button', 'Salvar', 'btn primario'); salvar.type = 'submit';
+  const rod = el('div', null, 'rodape'); rod.append(cancelar, salvar);
+  f.append(rod);
+  f.onsubmit = async (ev) => {
+    ev.preventDefault();
+    const d = Object.fromEntries(new FormData(f));
+    try {
+      await aoSalvar(d);
+      $('dlgForm').close();
+      await carregar();
+    } catch (e) {
+      if (tratarErroAuth(e)) { $('dlgForm').close(); return; }
+      mostrarErros(caixa, e.mensagens);
+    }
+  };
+  $('dlgForm').showModal();
+}
+
+function abrirFormTutor(t) {
+  montarForm(t ? 'Editar tutor' : 'Novo tutor', [
+    campo('Nome', 'nome', t?.nome),
+    campo('Telefone', 'telefone', t?.telefone),
+    campo('E-mail', 'email', t?.email, 'email'),
+  ], async (d) => {
+    if (t) { await api('PUT', 'tutores/' + t.id, d); aviso('Tutor alterado'); }
+    else { await api('POST', 'tutores', d); aviso('Tutor cadastrado'); }
+  });
+}
+
+function abrirFormPet(p) {
+  const especies = ['cachorro', 'gato', 'ave', 'roedor', 'outro'].map(e => [e, e]);
+  const tutores = estado.tutores.map(t => [t.id, t.nome]);
+  const linha = el('div', null, 'linha2');
+  linha.append(campo('Nascimento', 'data_nascimento', p?.data_nascimento, 'date'),
+               campo('Peso (kg)', 'peso_kg', p?.peso_kg, 'number', { step: '0.01' }));
+  montarForm(p ? 'Editar pet' : 'Novo pet', [
+    campo('Nome', 'nome', p?.nome),
+    selecao('Espécie', 'especie', especies, p?.especie),
+    campo('Raça (opcional)', 'raca', p?.raca),
+    linha,
+    selecao('Tutor', 'tutor_id', tutores, p?.tutor_id),
+  ], async (d) => {
+    const corpo = {
+      nome: d.nome, especie: d.especie, raca: d.raca.trim() === '' ? null : d.raca,
+      data_nascimento: d.data_nascimento,
+      peso_kg: d.peso_kg === '' ? null : Number(d.peso_kg),
+      tutor_id: Number(d.tutor_id),
+    };
+    if (p) { await api('PUT', 'pets/' + p.id, corpo); aviso('Pet alterado'); }
+    else { await api('POST', 'pets', corpo); aviso('Pet cadastrado'); }
+  });
+}
+
+$('btnNovo').onclick = () => estado.aba === 'pets' ? abrirFormPet(null) : abrirFormTutor(null);
+
+// ---------- exclusão ----------
+async function excluirPet(p) {
+  if (!confirm('Excluir o pet "' + p.nome + '"?')) return;
+  try { await api('DELETE', 'pets/' + p.id); aviso('Pet excluído'); await carregar(); }
+  catch (e) { if (!tratarErroAuth(e)) aviso(e.mensagens[0]); }
+}
+async function excluirTutor(t) {
+  if (!confirm('Excluir o tutor "' + t.nome + '"?')) return;
+  try { await api('DELETE', 'tutores/' + t.id); aviso('Tutor excluído'); await carregar(); }
+  catch (e) { if (!tratarErroAuth(e)) aviso(e.mensagens[0]); }
+}
+
+// ---------- início ----------
+$('abaPets').onclick = () => mudarAba('pets');
+$('abaTutores').onclick = () => mudarAba('tutores');
+$('filtro').onchange = carregar;
+
+estado.token = ler('token');
+estado.usuarioEmail = ler('email') || '';
+atualizarSessao();
+carregar();
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+# Envia toda requisição para o index.php (front controller)
+RewriteEngine On
+
+# Garante que o cabeçalho Authorization chegue ao PHP (Apache + CGI/FastCGI)
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+# Arquivos reais (ex.: index.php) são servidos normalmente
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^ index.php [L]
+
+# Impede acesso direto aos arquivos internos
+<FilesMatch "^(config\.php|banco\.sql|README\.md)$">
+  Require all denied
+</FilesMatch>

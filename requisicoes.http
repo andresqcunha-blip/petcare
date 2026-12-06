@@ -1,0 +1,283 @@
+### ============================================================
+### PetCare · requisicoes.http  (extensão "REST Client" do VS Code)
+### Execute o banco.sql antes. Rode primeiro o LOGIN: o token fica
+### guardado e é usado nas rotas protegidas abaixo.
+### ============================================================
+
+@base = http://localhost/petcare
+
+############################################################
+### LOGIN
+############################################################
+
+### POST /login  -> 200 com o token
+# @name login
+POST {{base}}/login
+Content-Type: application/json
+
+{"email": "professor@petcare.com", "senha": "petcare123"}
+
+###
+@token = {{login.response.body.token}}
+
+### POST /login  -> 401 senha errada
+POST {{base}}/login
+Content-Type: application/json
+
+{"email": "professor@petcare.com", "senha": "senha-errada"}
+
+### POST /login  -> 401 e-mail inexistente (mesma mensagem)
+POST {{base}}/login
+Content-Type: application/json
+
+{"email": "ninguem@petcare.com", "senha": "petcare123"}
+
+### POST /login  -> 422 campos faltando
+POST {{base}}/login
+Content-Type: application/json
+
+{}
+
+### POST /login  -> 400 corpo que não é JSON
+POST {{base}}/login
+Content-Type: application/json
+
+isto não é json
+
+############################################################
+### TUTORES · consultas (sem token)
+############################################################
+
+### GET /tutores  -> 200 com total e lista
+GET {{base}}/tutores
+
+### GET /tutores/1  -> 200
+GET {{base}}/tutores/1
+
+### GET /tutores/999  -> 404
+GET {{base}}/tutores/999
+
+### GET /tutores/1/pets  -> 200 com os pets do tutor
+GET {{base}}/tutores/1/pets
+
+### GET /tutores/999/pets  -> 404
+GET {{base}}/tutores/999/pets
+
+############################################################
+### TUTORES · escrita (com token)
+############################################################
+
+### POST /tutores  -> 201 com o id criado
+# @name novoTutor
+POST {{base}}/tutores
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"nome": "Ana Paula", "telefone": "(61) 99999-0000", "email": "ana.paula@email.com"}
+
+###
+@tutorId = {{novoTutor.response.body.id}}
+
+### POST /tutores  -> 401 sem token ("Token não informado")
+POST {{base}}/tutores
+Content-Type: application/json
+
+{"nome": "Sem Token", "telefone": "(61) 90000-0000", "email": "sem.token@email.com"}
+
+### POST /tutores  -> 401 token inválido ("Token inválido ou expirado")
+POST {{base}}/tutores
+Authorization: Bearer 0000000000000000000000000000000000000000000000000000000000000000
+Content-Type: application/json
+
+{"nome": "Token Falso", "telefone": "(61) 90000-0000", "email": "falso@email.com"}
+
+### POST /tutores  -> 409 e-mail repetido
+POST {{base}}/tutores
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"nome": "Repetido", "telefone": "(61) 90000-0000", "email": "mariana.souza@email.com"}
+
+### POST /tutores  -> 422 lista de erros (nome curto, sem telefone, e-mail inválido)
+POST {{base}}/tutores
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"nome": "A", "email": "isso-nao-e-email"}
+
+### POST /tutores  -> 400 corpo que não é JSON
+POST {{base}}/tutores
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{nome: quebrado
+
+### PUT /tutores/{id}  -> 200 com o tutor alterado
+PUT {{base}}/tutores/{{tutorId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"nome": "Ana Paula Silva", "telefone": "(61) 98888-0000", "email": "ana.paula@email.com"}
+
+### PUT /tutores/{id}  -> 401 sem token
+PUT {{base}}/tutores/{{tutorId}}
+Content-Type: application/json
+
+{"nome": "Ana Paula", "telefone": "(61) 98888-0000", "email": "ana.paula@email.com"}
+
+### PUT /tutores/999  -> 404
+PUT {{base}}/tutores/999
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"nome": "Ninguém", "telefone": "(61) 90000-0000", "email": "ninguem@email.com"}
+
+### PUT /tutores/{id}  -> 409 e-mail de outro tutor
+PUT {{base}}/tutores/{{tutorId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"nome": "Ana Paula", "telefone": "(61) 98888-0000", "email": "mariana.souza@email.com"}
+
+### PUT /tutores/{id}  -> 422 dados inválidos
+PUT {{base}}/tutores/{{tutorId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"nome": "", "telefone": "", "email": "x"}
+
+### DELETE /tutores/1  -> 409 (Mariana ainda tem pets)
+DELETE {{base}}/tutores/1
+Authorization: Bearer {{token}}
+
+### DELETE /tutores/{id}  -> 401 sem token
+DELETE {{base}}/tutores/{{tutorId}}
+
+### DELETE /tutores/999  -> 404
+DELETE {{base}}/tutores/999
+Authorization: Bearer {{token}}
+
+############################################################
+### PETS · consultas (sem token)
+############################################################
+
+### GET /pets  -> 200 lista completa
+GET {{base}}/pets
+
+### GET /pets?especie=gato  -> 200 só os gatos
+GET {{base}}/pets?especie=gato
+
+### GET /pets/1  -> 200 com o nome do tutor (JOIN)
+GET {{base}}/pets/1
+
+### GET /pets/999  -> 404
+GET {{base}}/pets/999
+
+############################################################
+### PETS · escrita (com token)
+############################################################
+
+### POST /pets  -> 201 com o id criado
+# @name novoPet
+POST {{base}}/pets
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"nome": "Toby", "especie": "cachorro", "raca": "Golden Retriever", "data_nascimento": "2022-05-10", "peso_kg": 25.5, "tutor_id": {{tutorId}}}
+
+###
+@petId = {{novoPet.response.body.id}}
+
+### POST /pets  -> 401 sem token
+POST {{base}}/pets
+Content-Type: application/json
+
+{"nome": "Toby", "especie": "cachorro", "data_nascimento": "2022-05-10", "peso_kg": 25.5, "tutor_id": 1}
+
+### POST /pets  -> 422 dados inválidos (espécie, peso, data futura)
+POST {{base}}/pets
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"nome": "T", "especie": "dragao", "data_nascimento": "2999-01-01", "peso_kg": 500, "tutor_id": 1}
+
+### POST /pets  -> 422 tutor inexistente
+POST {{base}}/pets
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"nome": "Fantasma", "especie": "gato", "data_nascimento": "2022-05-10", "peso_kg": 4, "tutor_id": 999}
+
+### POST /pets  -> 400 corpo que não é JSON
+POST {{base}}/pets
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+isto não é json
+
+### PUT /pets/{id}  -> 200 com o pet alterado
+PUT {{base}}/pets/{{petId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"nome": "Toby Jr", "especie": "cachorro", "raca": null, "data_nascimento": "2022-05-10", "peso_kg": 26, "tutor_id": {{tutorId}}}
+
+### PUT /pets/{id}  -> 401 sem token
+PUT {{base}}/pets/{{petId}}
+Content-Type: application/json
+
+{"nome": "Toby Jr", "especie": "cachorro", "data_nascimento": "2022-05-10", "peso_kg": 26, "tutor_id": 1}
+
+### PUT /pets/999  -> 404
+PUT {{base}}/pets/999
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"nome": "Ninguém", "especie": "gato", "data_nascimento": "2022-05-10", "peso_kg": 4, "tutor_id": 1}
+
+### PUT /pets/{id}  -> 422 dados inválidos
+PUT {{base}}/pets/{{petId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"nome": "T", "especie": "dragao", "data_nascimento": "10/05/2022", "peso_kg": 0, "tutor_id": 999}
+
+### DELETE /pets/{id}  -> 204
+DELETE {{base}}/pets/{{petId}}
+Authorization: Bearer {{token}}
+
+### DELETE /pets/{id}  -> 401 sem token
+DELETE {{base}}/pets/1
+
+### DELETE /pets/999  -> 404
+DELETE {{base}}/pets/999
+Authorization: Bearer {{token}}
+
+### DELETE /tutores/{id}  -> 204 (agora o tutor criado não tem mais pets)
+DELETE {{base}}/tutores/{{tutorId}}
+Authorization: Bearer {{token}}
+
+############################################################
+### LOGOUT
+############################################################
+
+### POST /logout  -> 204 (apaga o token)
+POST {{base}}/logout
+Authorization: Bearer {{token}}
+
+### POST /logout  -> 401 (o mesmo token já não vale)
+POST {{base}}/logout
+Authorization: Bearer {{token}}
+
+### POST /logout  -> 401 sem token
+POST {{base}}/logout
+
+############################################################
+### ROTA INEXISTENTE
+############################################################
+
+### GET /qualquercoisa  -> 404 Rota não encontrada
+GET {{base}}/qualquercoisa
+
+### PATCH /pets/1  -> 404 Rota não encontrada (método sem rota)
+PATCH {{base}}/pets/1
