@@ -68,7 +68,3 @@ O acesso às funcionalidades é dividido em duas categorias:
 - Cadastrar pets.
 - Atualizar pets.
 - Excluir pets.
-
-### Como funciona o login?
-
-1. O funcionário envia suas credenciais para a
