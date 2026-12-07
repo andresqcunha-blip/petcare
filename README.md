@@ -1,70 +1,122 @@
-# 🐾 PetCare API REST
+# PetCare · API REST em PHP puro
 
-API REST desenvolvida em **PHP puro**, com banco de dados **MySQL**, para gerenciamento de tutores e animais de estimação de uma clínica veterinária.
+API para cadastro de tutores e pets da clínica veterinária PetCare.
+PHP puro (PDO) + MySQL, respostas em JSON e autenticação por token Bearer.
 
-O projeto permite consultar tutores e pets publicamente, enquanto as operações de cadastro, atualização e exclusão são protegidas por autenticação via token.
+**Grupo:** _(preencher nomes)_
 
-## 📌 Sobre o projeto
+## Login de teste para o professor
 
-A PetCare é uma API criada para centralizar o gerenciamento de tutores e seus respectivos animais.
+| Campo | Valor |
+|-------|-------|
+| E-mail | `professor@petcare.com` |
+| Senha  | `petcare123` |
 
-A aplicação funciona por meio de requisições HTTP: outros sistemas, como um site ou painel administrativo, podem consumir a API para consultar e manipular informações.
+## Como rodar
 
-### Principais funcionalidades
+1. Copie a pasta `petcare/` para `htdocs` (XAMPP) ou `www` (WAMP), de modo que a API responda em `http://localhost/petcare/`.
+2. Crie o banco (apaga e recria tudo do zero):
+   ```
+   mysql -u root -p < banco.sql
+   ```
+3. Se o seu MySQL tiver usuário ou senha diferentes de `root` / (vazia), ajuste o `config.php`.
+4. Ative o `mod_rewrite` do Apache e permita `AllowOverride All` na pasta, para o `.htaccess` funcionar.
 
-- Consulta pública de tutores e pets.
-- Cadastro de novos tutores e animais.
-- Atualização de informações.
-- Exclusão de registros.
-- Autenticação de funcionários por token.
-- Proteção das operações de escrita.
-- Validação dos dados recebidos.
-- Tratamento de erros com códigos HTTP apropriados.
-- Integração com banco de dados MySQL.
+## Estrutura
 
-## 🛠️ Tecnologias utilizadas
+| Arquivo | Função |
+|---------|--------|
+| `banco.sql` | Cria o banco `petcare`, as 4 tabelas e os dados de exemplo |
+| `index.php` | Roteador, validações e todas as rotas |
+| `config.php` | Dados de conexão com o MySQL |
+| `.htaccess` | Envia toda requisição ao `index.php` e repassa o cabeçalho `Authorization` |
 
-| Tecnologia | Finalidade |
-|---|---|
-| PHP | Desenvolvimento da API REST |
-| MySQL | Armazenamento dos dados |
-| PDO | Comunicação entre PHP e MySQL |
-| Apache | Servidor web |
-| JSON | Formato de comunicação |
-| HTTP | Protocolo de comunicação |
-| XAMPP | Ambiente de desenvolvimento local |
-| Git e GitHub | Versionamento e hospedagem do código |
+## Banco de dados
 
-## 📂 Estrutura do projeto
+- **tutores**: `id`, `nome` (NOT NULL), `telefone` (NOT NULL), `email` (NOT NULL, UNIQUE)
+- **pets**: `id`, `nome`, `especie` (ENUM), `raca` (aceita NULL), `data_nascimento`, `peso_kg`, `tutor_id` (FK para `tutores`)
+- **usuarios**: `id`, `nome`, `email` (UNIQUE), `senha_hash` (a senha nunca é gravada em texto puro: usamos `password_hash`)
+- **tokens**: `id`, `usuario_id` (FK para `usuarios`, `ON DELETE CASCADE`), `token` (UNIQUE), `expira_em`
 
-```text
-PetCare/
-│
-├── .htaccess          # Redirecionamento das rotas para index.php
-├── index.php          # Lógica principal da API e roteamento
-├── config.php         # Configurações de conexão e autenticação
-├── banco.sql          # Criação do banco, tabelas e dados iniciais
-├── requisicoes.http   # Testes das rotas da API
-├── painel.html        # Interface extra para consumir a API
-└── README.md          # Documentação do projeto
+Dados de exemplo: 6 tutores, 12 pets (Mariana tem 3 pets, Carlos 2, Beatriz 2, Rafael 2, Tiago 2) e 1 usuário.
+
+O banco usa só MySQL padrão e tipos simples, então pode ser reaproveitado no Trabalho 2 (FastAPI).
+
+### O que acontece com os pets quando um tutor é excluído
+
+**Decisão: impedir a exclusão** (`ON DELETE RESTRICT`). A API responde `409` com uma mensagem informando quantos pets o tutor ainda tem.
+
+Justificativa:
+
+- O pet tem histórico de atendimento. Apagar um tutor por engano e perder junto todos os animais dele seria uma perda de dados difícil de desfazer.
+- Exige uma decisão consciente da recepção: excluir ou transferir os pets antes.
+- O `RESTRICT` no banco é a rede de segurança: mesmo que alguém acesse o banco sem passar pela API, a regra continua valendo.
+
+## Autenticação
+
+1. `POST /login` com e-mail e senha devolve um token (válido por 2 horas, configurável em `config.php`).
+2. As rotas protegidas exigem o cabeçalho `Authorization: Bearer <token>`.
+3. `POST /logout` apaga o token do banco; depois disso ele deixa de funcionar.
+
+## Rotas
+
+Base: `http://localhost/petcare/`. Erros: `{"detail": "mensagem"}`; no `422`, `detail` é a **lista** de erros de validação.
+
+| Método | Rota | Token | Sucesso | Erros |
+|--------|------|:-----:|---------|-------|
+| POST | `/login` | não | 200 com o token | 401, 422 |
+| POST | `/logout` | sim | 204 | 401 |
+| GET | `/tutores` | não | 200 `{total, tutores}` | |
+| GET | `/tutores/{id}` | não | 200 | 404 |
+| GET | `/tutores/{id}/pets` | não | 200 `{tutor_id, total, pets}` | 404 |
+| POST | `/tutores` | sim | 201 `{id}` | 401, 409, 422 |
+| PUT | `/tutores/{id}` | sim | 200 com o tutor | 401, 404, 409, 422 |
+| DELETE | `/tutores/{id}` | sim | 204 | 401, 404, 409 (tem pets) |
+| GET | `/pets` (`?especie=gato`) | não | 200 `{total, pets}` | |
+| GET | `/pets/{id}` | não | 200 com `tutor_nome` (JOIN) | 404 |
+| POST | `/pets` | sim | 201 `{id}` | 401, 422 |
+| PUT | `/pets/{id}` | sim | 200 com o pet | 401, 404, 422 |
+| DELETE | `/pets/{id}` | sim | 204 | 401, 404 |
+| qualquer outra | | | | 404 `Rota não encontrada` |
+
+Observações:
+
+- `PUT` substitui o registro inteiro: envie todos os campos, como no `POST`.
+- Quando uma rota tem token e também `404`, a autenticação é verificada primeiro (sem token, sempre `401`).
+
+### Validações (422)
+
+- **Tutor:** `nome` de 2 a 100 caracteres; `telefone` obrigatório (até 20); `email` válido.
+- **Pet:** `nome` de 2 a 60; `especie` em `cachorro`, `gato`, `ave`, `roedor`, `outro`; `peso_kg` maior que 0 e até 200; `data_nascimento` no formato `AAAA-MM-DD`, existente e não futura; `tutor_id` de um tutor que existe; `raca` opcional.
+
+## Exemplos com curl
+
+```bash
+# Login
+curl -X POST http://localhost/petcare/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"professor@petcare.com","senha":"petcare123"}'
+
+# Consultas públicas
+curl http://localhost/petcare/tutores
+curl "http://localhost/petcare/pets?especie=gato"
+curl http://localhost/petcare/pets/1
+curl http://localhost/petcare/tutores/1/pets
+
+# Criar tutor (troque SEU_TOKEN pelo token do login)
+curl -X POST http://localhost/petcare/tutores \
+  -H "Authorization: Bearer SEU_TOKEN" -H "Content-Type: application/json" \
+  -d '{"nome":"Ana Paula","telefone":"(61) 99999-0000","email":"ana@email.com"}'
+
+# Criar pet
+curl -X POST http://localhost/petcare/pets \
+  -H "Authorization: Bearer SEU_TOKEN" -H "Content-Type: application/json" \
+  -d '{"nome":"Toby","especie":"cachorro","raca":"Golden","data_nascimento":"2022-05-10","peso_kg":25.5,"tutor_id":1}'
+
+# Excluir tutor que ainda tem pets -> 409
+curl -i -X DELETE http://localhost/petcare/tutores/1 -H "Authorization: Bearer SEU_TOKEN"
+
+# Logout
+curl -i -X POST http://localhost/petcare/logout -H "Authorization: Bearer SEU_TOKEN"
 ```
-
-## 🔐 Autenticação e segurança
-
-A API utiliza autenticação baseada em token.
-
-O acesso às funcionalidades é dividido em duas categorias:
-
-**Acesso público:**
-- Consultar a lista de tutores.
-- Consultar tutores individualmente.
-- Consultar a lista de pets.
-- Consultar pets individualmente.
-
-**Acesso restrito a funcionários autenticados:**
-- Cadastrar tutores.
-- Atualizar tutores.
-- Excluir tutores.
-- Cadastrar pets.
-- Atualizar pets.
-- Excluir pets.
+#
