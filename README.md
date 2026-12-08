@@ -3,7 +3,7 @@
 API para cadastro de tutores e pets da clínica veterinária PetCare.
 PHP puro (PDO) + MySQL, respostas em JSON e autenticação por token Bearer.
 
-**Grupo:** _(preencher nomes)_
+**Grupo:** _(André Silva Queiroz)_
 
 ## Login de teste para o professor
 
